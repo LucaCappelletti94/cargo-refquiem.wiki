@@ -21,9 +21,9 @@ The default feature `cli` enables the binary target and pulls in `clap`, so `def
 
 `refquiem::run(&options)` returns `Result<Report, Error>`. Errors include unreadable repository data, failed Markdown parsing, a scan thread that cannot start, an unresolved revision, an unknown workspace member and invalid configuration. `refquiem::Error` implements `std::error::Error`.
 
-`Report` holds three lists.
+`Report` holds `base: Option<String>`, the commit the range starts from, whose files the `declared_at` positions refer to, and three lists.
 
-- `groups: Vec<Group>`, one per removed name still mentioned. A `Group` holds `path`, `kind: ItemKind`, `member: Option<String>`, `removed_in: Option<RemovedIn>` (a commit id, or `RemovedIn::WorkingTree`), `declared_at: Option<Position>` (the `file` and `line` where the range's starting revision declares the name), `suggestion: Option<Suggestion>` (a `path` plus `change`, one of `Moved`, `Renamed`, `Replaced`, described as `moved to`, `renamed to`, `replaced by` by `Change::describe`), `candidates: Vec<String>` and `mentions: Vec<Mention>`.
+- `groups: Vec<Group>`, one per removed name still mentioned. A `Group` holds `path`, `kind: ItemKind`, `member: Option<String>`, `removed_in: Option<RemovedIn>` (a commit id, or `RemovedIn::WorkingTree`), `declared_at: Option<Position>` (the `file` and `line` where the range's starting revision declares the name), `suggestion: Option<Suggestion>` (a `path`, a `change`, one of `Moved`, `Renamed`, `Replaced`, described as `moved to`, `renamed to`, `replaced by` by `Change::describe`, and `declared_at: Option<Position>`, where the compared snapshot declares it), `candidates: Vec<String>` and `mentions: Vec<Mention>`.
 - `skipped: Vec<Skipped>`, the removed dependencies whose sources cargo could not resolve. A `Skipped` holds `dependency` and `reason`.
 - `unused_markers: Vec<UnusedMarker>`, the names in `refquiem: allow(...)` markers that suppressed no mention. An `UnusedMarker` holds `file`, `line`, `column` and `name`.
 

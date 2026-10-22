@@ -24,7 +24,7 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
 ```
 
-With `pr-number`, the action posts a review with `REQUEST_CHANGES` instead of failing the job. Each removed name gets one comment on the line of the diff where the pull request deleted it. The comment gives the headline of the removed name, links every remaining mention at the pull request head and embeds the first three as code snippets. Every comment ends with a prefilled link to the [wrong review form](https://github.com/LucaCappelletti94/cargo-refquiem/issues/new?template=wrong-review.yml) and a sponsor link.
+With `pr-number`, the action posts a review with `REQUEST_CHANGES` instead of failing the job. Each removed name gets one comment on the line of the diff where the pull request deleted it. The comment gives the headline of the removed name, links every remaining mention at the pull request head and embeds the first three as code snippets. In the headline the removed name links to its line at the report's `base` and the suggested name to its line at the pull request head, wherever the report places them. Every comment ends with a prefilled link to the [wrong review form](https://github.com/LucaCappelletti94/cargo-refquiem/issues/new?template=wrong-review.yml) and a sponsor link.
 
 A mention on a line of a file the pull request changes also gets its own comment there. When the report resolves the rewrite, that comment carries the rewritten mention line as a `suggestion` fence. The fence outgrows the longest backtick run of the line it holds, and several mentions on one line merge into one comment holding every message and the rewritten line of the first mention. [Reports](Reports) covers the `replacement` field the rewrite comes from.
 

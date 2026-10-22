@@ -27,6 +27,7 @@ The output is similar to the following, formatted here for readability.
 
 ```json
 {
+  "base": null,
   "groups": [
     {
       "path": "refquiem_demo::render_v1",
@@ -35,6 +36,7 @@ The output is similar to the following, formatted here for readability.
       "removed_in": "f3e68246739c44ccc9de5565ec8566ac77964a6f",
       "declared_at": null,
       "suggestion": "refquiem_demo::render_v2",
+      "suggested_at": {"file": "src/lib.rs", "line": 1},
       "candidates": [],
       "headline": "`refquiem_demo::render_v1` (function), deleted in f3e6824, renamed to `refquiem_demo::render_v2`",
       "mentions": [
@@ -54,6 +56,8 @@ The output is similar to the following, formatted here for readability.
 }
 ```
 
+`base` is the commit the range starts from, whose files the `declared_at` positions refer to, and `null` for a full-history scan like this one.
+
 ### Group fields
 
 | Field | Meaning |
@@ -64,6 +68,7 @@ The output is similar to the following, formatted here for readability.
 | `removed_in` | Full deletion commit, `"working_tree"` or `null` when the range does not establish it. |
 | `declared_at` | `file` and `line` where the range's starting revision declares the name, `null` for a full-history scan or when that revision does not declare it in a file. For a pull request this is the deleted line of its diff. |
 | `suggestion` | One proposed replacement path, otherwise `null`. |
+| `suggested_at` | `file` and `line` where the compared snapshot declares the suggestion, `null` without a suggestion or when no file declares it. A re-exported suggestion points at the item it names. |
 | `candidates` | Possible replacement paths when no single suggestion stands out. |
 | `headline` | Human-readable description, including the suggested change when available. |
 | `mentions` | Remaining locations in the compared snapshot. |
