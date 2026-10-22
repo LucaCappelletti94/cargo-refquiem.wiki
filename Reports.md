@@ -1,4 +1,4 @@
-The CLI prints findings as text or `JSON`. Its exit status is independent of the chosen output format.
+The CLI prints findings as text, Markdown or `JSON`. Its exit status is independent of the chosen output format.
 
 ## Text output
 
@@ -14,6 +14,24 @@ refquiem: 1 removed name still mentioned, 1 mention
 A group names the removed declaration or Cargo entry. Each location gives a repository-relative file, a one-based line and a one-based character column. The context distinguishes comments, doc comments, Markdown and string literals, including code spans, code blocks and links.
 
 A group can have one suggested replacement or several candidates. A suggestion describes a likely move, rename or replacement inferred from introduction history. It does not establish behavioral equivalence.
+
+## Markdown
+
+`cargo refquiem --markdown` prints the report as a Markdown table, the same text `--github` writes to the job summary, to paste into an issue, a pull request or a chat. Before the tutorial reference is corrected, the output is similar to the following.
+
+```markdown
+## refquiem
+
+1 removed name still mentioned, 1 mention
+
+Findings and replacement suggestions require verification before editing.
+
+| Removed name | Kind | Removed in | Status | Suggested action | Mentions |
+|---|---|---|---|---|---|
+| `refquiem_demo::render_v1` | function | f3e6824 | Possible rename | Verify and update the reference to `refquiem_demo::render_v2` | `README.md:1:7` |
+```
+
+The status is `Possible move`, `Possible rename` or `Possible replacement` with a suggestion, `Ambiguous replacement` with several candidates, which the suggested action lists, and `Removed (no replacement found)` otherwise. Unused suppression markers follow under their own heading. `--markdown` cannot be combined with `--json` or `--github`.
 
 ## `JSON`
 
@@ -93,4 +111,4 @@ A report can be clean while `skipped` is nonempty. Check warnings before claimin
 | `1` | Findings or unused markers remain. |
 | `2` | An error prevented completion or output, including argument and Markdown reader errors. |
 
-`--no-fail` preserves findings and warnings while changing a findings exit to `0`. Errors still fail. `--github` adds workflow annotations and writes a job summary when `GITHUB_STEP_SUMMARY` is available. `--json` selects only the `JSON` report, including when combined with `--github`.
+`--no-fail` preserves findings and warnings while changing a findings exit to `0`. Errors still fail. `--github` adds workflow annotations and writes a job summary when `GITHUB_STEP_SUMMARY` is available. `--markdown` prints that job summary to stdout instead of the text report. `--json` selects only the `JSON` report, including when combined with `--github`.

@@ -88,7 +88,7 @@ The skipped-dependency warnings never change the exit code.
 
 ## Output
 
-The human report goes to stdout. `--json` replaces it with one `JSON` object, which also skips the `--github` output. `--github` appends workflow annotations after the human report and appends the job summary to `$GITHUB_STEP_SUMMARY` when the variable is set.
+The human report goes to stdout. `--markdown` replaces it with the Markdown job summary, and `--json` with one `JSON` object, which also skips the `--github` output. `--markdown` cannot be combined with `--json` or `--github`. `--github` appends workflow annotations after the human report and appends the job summary to `$GITHUB_STEP_SUMMARY` when the variable is set.
 
 - The annotations are one per mention and per unused marker at `::error` level, and one per skipped dependency at `::warning` level. `--no-fail` lowers the findings to `::warning`, and the skipped-dependency warnings stay `::warning`.
 - The `JSON` object holds `base`, `groups` with `path`, `kind`, `member`, `removed_in`, `declared_at`, `suggestion`, `suggested_at`, `candidates`, `headline` and `mentions`, where each mention holds `file`, `line`, `column`, `text`, `context` and `replacement`, plus `skipped` with `dependency` and `reason`, and `unused_markers` with `file`, `line`, `column` and `name`. `base` is the commit the range starts from. The `removed_in` of a group is the commit id or `working_tree`, its `declared_at` is the file and line where `base` declares the name, and its `suggested_at` is the file and line where the compared snapshot declares the suggestion. See [Reports](Reports).
