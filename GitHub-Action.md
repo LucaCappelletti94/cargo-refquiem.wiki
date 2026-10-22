@@ -1,0 +1,196 @@
+The `refquiem` action installs the tool, resolves the scan range from the triggering event and either posts a request-changes review on the pull request or fails the job on findings. It reports the comments, docs, strings and Markdown that still mention the Rust items, dependencies, features, binaries and examples your history removed.
+
+## Reviewing pull requests
+
+```yaml
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  refquiem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # The action and the tool use the same pinned revision.
+      - name: Install refquiem from the pinned source
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev d986de028ac296b8ce0488553b9155bed81c5781 --locked
+      - uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        with:
+          install: false
+          pr-number: ${{ github.event.pull_request.number }}
+```
+
+With `pr-number`, the action posts a review with `REQUEST_CHANGES` instead of failing the job. A finding on a file the pull request changes gets one inline comment on its line, carrying the headline of the removed name, a prefilled link to the [wrong review form](https://github.com/LucaCappelletti94/cargo-refquiem/issues/new?template=wrong-review.yml) and a sponsor link.
+
+When the report resolves the rewrite, the comment carries the rewritten mention line as a `suggestion` fence. The fence outgrows the longest backtick run of the line it holds, and several mentions on one line merge into one comment holding every message and the rewritten line of the first mention. [Reports](Reports) covers the `replacement` field the rewrite comes from.
+
+GitHub anchors an inline comment only in a file the pull request changes. The action reads the pull request's file list and moves a finding in any other file into the review body, under the lines the diff does not show, as does a comment the API rejects as a line outside the diff hunk.
+
+The review body names the run and ends with the `<!-- refquiem -->` marker the action uses to recognize its own reviews. A clean run and every new review dismiss the earlier `CHANGES_REQUESTED` reviews the marker identifies, whatever token posted them. A `refquiem: allow(Name)` marker that suppresses nothing is a finding too, with a comment naming the marker and no suggestion. [Find your first stale reference](Find-your-first-stale-reference) walks the resolution.
+
+## Gating a push
+
+Leave out `pr-number` and the job fails whenever the scan reports a finding, and a scan error fails the job the same way. That suits a push to `main`, a `schedule` entry and a `workflow_dispatch` run.
+
+```yaml
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  refquiem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install refquiem from the pinned source
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev d986de028ac296b8ce0488553b9155bed81c5781 --locked
+      - uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        with:
+          install: false
+```
+
+## Ranges
+
+The action resolves the range from the event and deepens the shallow checkout until the two ends share an ancestor, fetching only the history it needs.
+
+| Trigger | Range |
+| --- | --- |
+| `pull_request`, `pull_request_target` | from the merge base of the base branch tip and the pull request head, where the branch forked, to the pull request head, the commit the comments anchor to |
+| `push` | from the merge base of `before` and `after`, the old tip after a fast-forward and the fork point after a force push, to the new tip. A new branch, or an old tip the remote dropped, starts from the default branch |
+| `merge_group` | from the event's `base_sha` to its `head_sha` |
+| `schedule`, `workflow_dispatch` and the remaining events | the whole history, or from the `since` input when given |
+
+The scan covers the base revision and the commits after it, compared against the event's head when it supplies one and the working tree otherwise. When the two ends share no ancestor, the action unshallows the clone and scans the whole history. The `since` input is ignored on the events that carry their own range. [History and cache](History-and-cache) covers the parsed-file cache under `target/refquiem`.
+
+## Inputs
+
+| Input | Default | Effect |
+| --- | --- | --- |
+| `version` | empty | the `refquiem` version to install. Empty resolves the newest available |
+| `install` | `true` | install `refquiem`, or `false` uses the `cargo refquiem` already on the path |
+| `cwd` | empty | the workspace directory to scan |
+| `package` | empty | scan only the workspace member with this name |
+| `config` | empty | the configuration file, by default `.refquiem.toml` at the workspace root. See [Configuration](Configuration) |
+| `since` | empty | the revision a manual or scheduled audit starts from. Empty audits the whole history |
+| `pr-number` | empty | post the findings as a review on this pull request instead of failing the job |
+| `dry-run` | `false` | render the review into the job summary without posting, in any mode |
+| `annotations` | `true` | annotate every finding. Needs no token |
+| `mode` | `review` | `review` posts the findings in one job, `prepare` writes the payload for a later job and `post` consumes it |
+| `payload` | empty | the directory `prepare` writes and `post` reads, the runner's temp directory when empty |
+
+`install: true` downloads the prebuilt `cargo-refquiem-<target>.tar.gz` for the runner, Linux `x86_64` and `aarch64`, macOS `x86_64` and `aarch64` and Windows `x86_64`. With `version` set it reads the `v<version>` release. Without it the newest release carrying the asset, because the action's own releases carry no binary and GitHub marks the newest one `Latest`. When no asset is available the step falls back to `cargo install refquiem --locked`, which needs the crate published on crates.io at the requested version. The examples above set `install: false` and install the tool from the pinned source instead.
+
+## Outputs
+
+The action exposes one output, `review-status`, set by its review step.
+
+| Value | Outcome |
+| --- | --- |
+| `posted` | the review and its comments were posted. The earlier change requests were dismissed first |
+| `dry-run` | the review was rendered into the job summary. Nothing was posted |
+| `prepared` | the review, or the clean outcome, was written to `payload` for a later `post` |
+| `skipped-clean` | no finding. In `review` mode the earlier change requests were dismissed |
+| `skipped-readonly` | the first comment post came back read-only. The annotations and the job summary carry the findings |
+| `skipped-stale` | `post` mode found the pull request no longer at the commit the preparing run checked out. The payload was not posted |
+| `failed` | the review step could not read the pull request or its files, could not post, read an unexpected review state, or found no prepared payload in `post` mode. The only value that exits the step nonzero |
+
+A gate run that sets neither `pr-number` nor `dry-run` skips the review step and leaves the output empty, and a scan error fails the scan step before it runs.
+
+## Pull requests from forks
+
+A fork pull request runs with a read-only `GITHUB_TOKEN` and cannot post a review. The annotations and the job summary still carry the findings. To review forks too, the pull request job runs `mode: prepare` on a fork and `mode: review` on the repository's own branches, and a `workflow_run` job posts a prepared payload with `mode: post`.
+
+The posting job holds a write token while the fork's code is in play, so it never checks out or runs the pull request's code. It runs the base repository's workflow and the action at the pinned revision, checks out the base repository's default branch and reads only the prepared payload. [GitHub's guide on `workflow_run`](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/) explains the risk.
+
+The payload carries the pull request number, the head commit the preparing run checked out and the rendered comments. `post` posts only when the payload's head, `github.event.workflow_run.head_sha` and the pull request's current head are the same commit. A clean payload posts nothing, dismisses the earlier change requests and reports `skipped-clean`.
+
+```yaml
+name: refquiem
+
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  refquiem:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install refquiem from the pinned source
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev d986de028ac296b8ce0488553b9155bed81c5781 --locked
+      # A fork's token is read-only, so its review is prepared here and posted by the refquiem post workflow.
+      - uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        id: refquiem
+        with:
+          install: false
+          pr-number: ${{ github.event.pull_request.number }}
+          mode: ${{ github.event.pull_request.head.repo.full_name != github.repository && 'prepare' || 'review' }}
+          payload: refquiem-payload
+      - if: steps.refquiem.outputs.review-status == 'prepared'
+        uses: actions/upload-artifact@v4
+        with:
+          name: refquiem-payload
+          path: refquiem-payload
+          retention-days: 1
+```
+
+```yaml
+name: refquiem post
+
+on:
+  workflow_run:
+    workflows: [refquiem]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  post:
+    # Only the fork pull request that prepared the payload.
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      # The base repository's default branch, so the posting code never comes from the fork.
+      - uses: actions/checkout@v4
+      - name: Download the prepared review
+        id: download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          if gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name refquiem-payload --dir "$RUNNER_TEMP/refquiem-payload"; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "the run prepared no review"
+          fi
+      - if: steps.download.outputs.found == 'true'
+        uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        id: refquiem
+        with:
+          mode: post
+          payload: ${{ runner.temp }}/refquiem-payload
+```
+
+The post job needs no Rust toolchain, because `post` mode skips the install and scan steps. The [Dogfood](https://github.com/LucaCappelletti94/cargo-refquiem/blob/main/.github/workflows/dogfood.yml) and [Dogfood post](https://github.com/LucaCappelletti94/cargo-refquiem/blob/main/.github/workflows/dogfood-post.yml) workflows run this pair on the repository itself.
+
+## Annotations and dry runs
+
+`annotations: true` runs the scan with `--github`, which writes one workflow annotation per finding, one warning per removed dependency it could not resolve, and a `## refquiem` job summary. The annotation level is `::error` when the run can fail and `::warning` when it cannot, as under a review or a dry run. It needs no token and is the findings display for a fork pull request or a read-only token. `annotations: false` omits it.
+
+`dry-run: true` renders the review the action would post into the job summary, every finding with its comment body and suggestion, and posts nothing and dismisses nothing. A dry run shows the findings outside the pull request diff too, which a real run lists in the review body. The two are independent, so a dry run can carry annotations.
