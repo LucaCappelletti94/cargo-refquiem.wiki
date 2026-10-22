@@ -33,6 +33,7 @@ The output is similar to the following, formatted here for readability.
       "kind": "function",
       "member": null,
       "removed_in": "f3e68246739c44ccc9de5565ec8566ac77964a6f",
+      "declared_at": null,
       "suggestion": "refquiem_demo::render_v2",
       "candidates": [],
       "headline": "`refquiem_demo::render_v1` (function), deleted in f3e6824, renamed to `refquiem_demo::render_v2`",
@@ -61,6 +62,7 @@ The output is similar to the following, formatted here for readability.
 | `kind` | Removed declaration or entry kind in `snake_case`. |
 | `member` | Owning package for a Cargo entry in a multi-member workspace, otherwise `null`. |
 | `removed_in` | Full deletion commit, `"working_tree"` or `null` when the range does not establish it. |
+| `declared_at` | `file` and `line` where the range's starting revision declares the name, `null` for a full-history scan or when that revision does not declare it in a file. For a pull request this is the deleted line of its diff. |
 | `suggestion` | One proposed replacement path, otherwise `null`. |
 | `candidates` | Possible replacement paths when no single suggestion stands out. |
 | `headline` | Human-readable description, including the suggested change when available. |

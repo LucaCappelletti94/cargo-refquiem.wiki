@@ -17,20 +17,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # The action and the tool use the same pinned revision.
       - name: Install refquiem from the pinned source
-        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev d986de028ac296b8ce0488553b9155bed81c5781 --locked
-      - uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 0876d7c6cf82504efb21b302b7d67b2084cd19b7 --locked
+      - uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
         with:
           install: false
           pr-number: ${{ github.event.pull_request.number }}
 ```
 
-With `pr-number`, the action posts a review with `REQUEST_CHANGES` instead of failing the job. A finding on a file the pull request changes gets one inline comment on its line, carrying the headline of the removed name, a prefilled link to the [wrong review form](https://github.com/LucaCappelletti94/cargo-refquiem/issues/new?template=wrong-review.yml) and a sponsor link.
+With `pr-number`, the action posts a review with `REQUEST_CHANGES` instead of failing the job. Each removed name gets one comment on the line of the diff where the pull request deleted it. The comment gives the headline of the removed name, links every remaining mention at the pull request head and embeds the first three as code snippets. Every comment ends with a prefilled link to the [wrong review form](https://github.com/LucaCappelletti94/cargo-refquiem/issues/new?template=wrong-review.yml) and a sponsor link.
 
-When the report resolves the rewrite, the comment carries the rewritten mention line as a `suggestion` fence. The fence outgrows the longest backtick run of the line it holds, and several mentions on one line merge into one comment holding every message and the rewritten line of the first mention. [Reports](Reports) covers the `replacement` field the rewrite comes from.
+A mention on a line of a file the pull request changes also gets its own comment there. When the report resolves the rewrite, that comment carries the rewritten mention line as a `suggestion` fence. The fence outgrows the longest backtick run of the line it holds, and several mentions on one line merge into one comment holding every message and the rewritten line of the first mention. [Reports](Reports) covers the `replacement` field the rewrite comes from.
 
-GitHub anchors an inline comment only in a file the pull request changes. The action reads the pull request's file list and moves a finding in any other file into the review body, under the lines the diff does not show, as does a comment the API rejects as a line outside the diff hunk.
+GitHub attaches a review comment only to a line of the pull request diff. The deleted line comes from the report's `declared_at`, where the pull request's base declares the name, which is the left side of the diff. When a name has no such line, as when the pull request both added and removed it, or GitHub rejects the comment, its mentions are linked in the review body instead. An unused suppression marker outside the changed files is linked there too.
 
-The review body names the run and ends with the `<!-- refquiem -->` marker the action uses to recognize its own reviews. A clean run and every new review dismiss the earlier `CHANGES_REQUESTED` reviews the marker identifies, whatever token posted them. A `refquiem: allow(Name)` marker that suppresses nothing is a finding too, with a comment naming the marker and no suggestion. [Find your first stale reference](Find-your-first-stale-reference) walks the resolution.
+The review body counts the removed names and their mentions, splits the names into those with a suggested replacement, several possible replacements or none, and ends with the wrong review and sponsor links, the run link and the `<!-- refquiem -->` marker the action uses to recognize its own reviews. A clean run and every new review dismiss the earlier `CHANGES_REQUESTED` reviews the marker identifies, whatever token posted them. A `refquiem: allow(Name)` marker that suppresses nothing is a finding too, with a comment naming the marker and no suggestion. [Find your first stale reference](Find-your-first-stale-reference) walks the resolution.
 
 ## Gating a push
 
@@ -53,8 +53,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install refquiem from the pinned source
-        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev d986de028ac296b8ce0488553b9155bed81c5781 --locked
-      - uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 0876d7c6cf82504efb21b302b7d67b2084cd19b7 --locked
+      - uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
         with:
           install: false
 ```
@@ -130,9 +130,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install refquiem from the pinned source
-        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev d986de028ac296b8ce0488553b9155bed81c5781 --locked
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 0876d7c6cf82504efb21b302b7d67b2084cd19b7 --locked
       # A fork's token is read-only, so its review is prepared here and posted by the refquiem post workflow.
-      - uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+      - uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
         id: refquiem
         with:
           install: false
@@ -180,7 +180,7 @@ jobs:
             echo "the run prepared no review"
           fi
       - if: steps.download.outputs.found == 'true'
-        uses: LucaCappelletti94/cargo-refquiem@d986de028ac296b8ce0488553b9155bed81c5781
+        uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
         id: refquiem
         with:
           mode: post
@@ -193,4 +193,4 @@ The post job needs no Rust toolchain, because `post` mode skips the install and 
 
 `annotations: true` runs the scan with `--github`, which writes one workflow annotation per finding, one warning per removed dependency it could not resolve, and a `## refquiem` job summary. The annotation level is `::error` when the run can fail and `::warning` when it cannot, as under a review or a dry run. It needs no token and is the findings display for a fork pull request or a read-only token. `annotations: false` omits it.
 
-`dry-run: true` renders the review the action would post into the job summary, every finding with its comment body and suggestion, and posts nothing and dismisses nothing. A dry run shows the findings outside the pull request diff too, which a real run lists in the review body. The two are independent, so a dry run can carry annotations.
+`dry-run: true` renders every comment the action would post, the deleted-line comments included, and the review body into the job summary, and posts nothing and dismisses nothing. A dry run also renders the comments for mentions in files outside the pull request diff, which a real run links from its deleted-line comments or its review body. The two are independent, so a dry run can carry annotations.

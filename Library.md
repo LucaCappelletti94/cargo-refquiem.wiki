@@ -23,7 +23,7 @@ The default feature `cli` enables the binary target and pulls in `clap`, so `def
 
 `Report` holds three lists.
 
-- `groups: Vec<Group>`, one per removed name still mentioned. A `Group` holds `path`, `kind: ItemKind`, `member: Option<String>`, `removed_in: Option<RemovedIn>` (a commit id, or `RemovedIn::WorkingTree`), `suggestion: Option<Suggestion>` (a `path` plus `change`, one of `Moved`, `Renamed`, `Replaced`, described as `moved to`, `renamed to`, `replaced by` by `Change::describe`), `candidates: Vec<String>` and `mentions: Vec<Mention>`.
+- `groups: Vec<Group>`, one per removed name still mentioned. A `Group` holds `path`, `kind: ItemKind`, `member: Option<String>`, `removed_in: Option<RemovedIn>` (a commit id, or `RemovedIn::WorkingTree`), `declared_at: Option<Position>` (the `file` and `line` where the range's starting revision declares the name), `suggestion: Option<Suggestion>` (a `path` plus `change`, one of `Moved`, `Renamed`, `Replaced`, described as `moved to`, `renamed to`, `replaced by` by `Change::describe`), `candidates: Vec<String>` and `mentions: Vec<Mention>`.
 - `skipped: Vec<Skipped>`, the removed dependencies whose sources cargo could not resolve. A `Skipped` holds `dependency` and `reason`.
 - `unused_markers: Vec<UnusedMarker>`, the names in `refquiem: allow(...)` markers that suppressed no mention. An `UnusedMarker` holds `file`, `line`, `column` and `name`.
 
