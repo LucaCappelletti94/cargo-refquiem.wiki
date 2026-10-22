@@ -1,5 +1,3 @@
-# Library
-
 Use a repository dependency to build the documented source API.
 
 ```toml

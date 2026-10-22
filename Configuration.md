@@ -1,5 +1,3 @@
-# Configuration
-
 `.refquiem.toml` sits at the workspace root, the directory whose `Cargo.toml` owns the scanned directory. Every key is optional, keys are kebab-case, and an unknown key is an error. `--config PATH` reads a different file, and a named file that is missing or unparseable is an error.
 
 ## Keys
@@ -95,4 +93,4 @@ The human report goes to stdout. `--json` replaces it with one `JSON` object, wh
 - The annotations are one per mention and per unused marker at `::error` level, and one per skipped dependency at `::warning` level. `--no-fail` lowers the findings to `::warning`, and the skipped-dependency warnings stay `::warning`.
 - The `JSON` object holds `groups` with `path`, `kind`, `member`, `removed_in`, `suggestion`, `candidates`, `headline` and `mentions`, where each mention holds `file`, `line`, `column`, `text`, `context` and `replacement`, plus `skipped` with `dependency` and `reason`, and `unused_markers` with `file`, `line`, `column` and `name`. The `removed_in` of a group is the commit id or `working_tree`. See [Reports](Reports).
 
-Parsed files and the manifests that locate dependency sources are cached at `target/refquiem` of the workspace, or at `$CARGO_TARGET_DIR/refquiem` under cargo. See [History-and-cache](History-and-cache).
+Parsed files and the manifests that locate dependency sources are cached at `target/refquiem` of the workspace, or at `$CARGO_TARGET_DIR/refquiem` under cargo. See [History and cache](History-and-cache).
