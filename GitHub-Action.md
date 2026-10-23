@@ -17,8 +17,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       # The action and the tool use the same pinned revision.
       - name: Install refquiem from the pinned source
-        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 0876d7c6cf82504efb21b302b7d67b2084cd19b7 --locked
-      - uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 5ac009ab93c17d40d3e72d50fa33415f84c1ce7f --locked
+      - uses: LucaCappelletti94/cargo-refquiem@5ac009ab93c17d40d3e72d50fa33415f84c1ce7f
         with:
           install: false
           pr-number: ${{ github.event.pull_request.number }}
@@ -53,8 +53,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install refquiem from the pinned source
-        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 0876d7c6cf82504efb21b302b7d67b2084cd19b7 --locked
-      - uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 5ac009ab93c17d40d3e72d50fa33415f84c1ce7f --locked
+      - uses: LucaCappelletti94/cargo-refquiem@5ac009ab93c17d40d3e72d50fa33415f84c1ce7f
         with:
           install: false
 ```
@@ -65,7 +65,8 @@ The action resolves the range from the event and deepens the shallow checkout un
 
 | Trigger | Range |
 | --- | --- |
-| `pull_request`, `pull_request_target` | from the merge base of the base branch tip and the pull request head, where the branch forked, to the pull request head, the commit the comments anchor to |
+| `pull_request` | from the merge base of the base branch tip and the pull request head, where the branch forked, to the pull request head, the commit the comments anchor to |
+| `pull_request_target` | refused. The trigger runs with the base repository's credentials, so the job fails before scanning |
 | `push` | from the merge base of `before` and `after`, the old tip after a fast-forward and the fork point after a force push, to the new tip. A new branch, or an old tip the remote dropped, starts from the default branch |
 | `merge_group` | from the event's `base_sha` to its `head_sha` |
 | `schedule`, `workflow_dispatch` and the remaining events | the whole history, or from the `since` input when given |
@@ -85,7 +86,7 @@ The scan covers the base revision and the commits after it, compared against the
 | `pr-number` | empty | post the findings as a review on this pull request instead of failing the job |
 | `dry-run` | `false` | render the review into the job summary without posting, in any mode |
 | `annotations` | `true` | annotate every finding. Needs no token |
-| `mode` | `review` | `review` posts the findings in one job, `prepare` writes the payload for a later job and `post` consumes it |
+| `mode` | `review` | `review` posts the findings in one job, `prepare` writes the report for a later job and `post` reviews it on the pull request its `workflow_run` run built |
 | `payload` | empty | the directory `prepare` writes and `post` reads, the runner's temp directory when empty |
 
 `install: true` downloads the prebuilt `cargo-refquiem-<target>.tar.gz` for the runner, Linux `x86_64` and `aarch64`, macOS `x86_64` and `aarch64` and Windows `x86_64`. With `version` set it reads the `v<version>` release. Without it the newest release carrying the asset, because the action's own releases carry no binary and GitHub marks the newest one `Latest`. When no asset is available the step falls back to `cargo install refquiem --locked`, which needs the crate published on crates.io at the requested version. The examples above set `install: false` and install the tool from the pinned source instead.
@@ -98,21 +99,22 @@ The action exposes one output, `review-status`, set by its review step.
 | --- | --- |
 | `posted` | the review and its comments were posted. The earlier change requests were dismissed first |
 | `dry-run` | the review was rendered into the job summary. Nothing was posted |
-| `prepared` | the review, or the clean outcome, was written to `payload` for a later `post` |
-| `skipped-clean` | no finding. In `review` mode the earlier change requests were dismissed |
-| `skipped-readonly` | the first comment post came back read-only. The annotations and the job summary carry the findings |
-| `skipped-stale` | `post` mode found the pull request no longer at the commit the preparing run checked out. The payload was not posted |
-| `failed` | the review step could not read the pull request or its files, could not post, read an unexpected review state, or found no prepared payload in `post` mode. The only value that exits the step nonzero |
+| `prepared` | the report was written to `payload` for a later `post` |
+| `skipped-clean` | no finding. In `review` and `post` mode the earlier change requests were dismissed |
+| `skipped-readonly` | the review post came back read-only. The annotations and the job summary carry the findings |
+| `skipped-stale` | `post` mode found no open pull request at the head the triggering run built, or outside `workflow_run` the pull request moved on. Nothing was posted |
+| `rejected` | `post` mode refused the payload because it names a pull request or a head the triggering run did not build, its run did not come from `pull_request`, or its report failed validation. Nothing was posted or dismissed, and the step exits nonzero |
+| `failed` | the review step could not read the run, the pull request or its files, could not post, read an unexpected review state, or found no prepared payload in `post` mode. The step exits nonzero |
 
 A gate run that sets neither `pr-number` nor `dry-run` skips the review step and leaves the output empty, and a scan error fails the scan step before it runs.
 
-## Pull requests from forks
+## Pull requests from forks and a read-only build
 
-A fork pull request runs with a read-only `GITHUB_TOKEN` and cannot post a review. The annotations and the job summary still carry the findings. To review forks too, the pull request job runs `mode: prepare` on a fork and `mode: review` on the repository's own branches, and a `workflow_run` job posts a prepared payload with `mode: post`.
+The pull request's code runs in the pull request job, so that job holds a read-only token and only prepares the review. It runs `mode: prepare` on every pull request and uploads the payload, and a `workflow_run` job posts it with `mode: post`. A fork's token is read-only anyway, so this pair is also the only way to review forks. The single-job form above runs the pull request's code with a write token, which this pair avoids.
 
-The posting job holds a write token while the fork's code is in play, so it never checks out or runs the pull request's code. It runs the base repository's workflow and the action at the pinned revision, checks out the base repository's default branch and reads only the prepared payload. [GitHub's guide on `workflow_run`](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/) explains the risk.
+The posting job holds a write token, so it never checks out or runs the pull request's code. It runs the base repository's workflow and the action at the pinned revision, checks out the default branch without persisting credentials, grants each scope on the job alone and downloads the payload outside the workspace. [GitHub's guide on `workflow_run`](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/) explains the risk.
 
-The payload carries the pull request number, the head commit the preparing run checked out and the rendered comments. `post` posts only when the payload's head, `github.event.workflow_run.head_sha` and the pull request's current head are the same commit. A clean payload posts nothing, dismisses the earlier change requests and reports `skipped-clean`.
+The payload carries the `--json` report with the pull request number, head commit and version the preparing run recorded, and `post` treats all of it as data. It reads the triggering run from the API, requires it to come from `pull_request`, and posts only on an open pull request whose head is the commit, repository and branch that run built. It validates the report and renders the review itself, so no review text comes from the payload. A clean report posts nothing, dismisses the earlier change requests and reports `skipped-clean`.
 
 ```yaml
 name: refquiem
@@ -121,7 +123,7 @@ on: pull_request
 
 permissions:
   contents: read
-  pull-requests: write
+  pull-requests: read
 
 jobs:
   refquiem:
@@ -130,14 +132,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install refquiem from the pinned source
-        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 0876d7c6cf82504efb21b302b7d67b2084cd19b7 --locked
-      # A fork's token is read-only, so its review is prepared here and posted by the refquiem post workflow.
-      - uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
+        run: cargo install refquiem --git https://github.com/LucaCappelletti94/cargo-refquiem.git --rev 5ac009ab93c17d40d3e72d50fa33415f84c1ce7f --locked
+      # The pull request's code runs here, so this job only prepares the review.
+      - uses: LucaCappelletti94/cargo-refquiem@5ac009ab93c17d40d3e72d50fa33415f84c1ce7f
         id: refquiem
         with:
           install: false
           pr-number: ${{ github.event.pull_request.number }}
-          mode: ${{ github.event.pull_request.head.repo.full_name != github.repository && 'prepare' || 'review' }}
+          mode: prepare
           payload: refquiem-payload
       - if: steps.refquiem.outputs.review-status == 'prepared'
         uses: actions/upload-artifact@v4
@@ -155,19 +157,21 @@ on:
     workflows: [refquiem]
     types: [completed]
 
-permissions:
-  actions: read
-  contents: read
-  pull-requests: write
+permissions: {}
 
 jobs:
   post:
-    # Only the fork pull request that prepared the payload.
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name != github.repository
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
     steps:
-      # The base repository's default branch, so the posting code never comes from the fork.
+      # The base repository's default branch, so the posting code never comes from the pull request.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Download the prepared review
         id: download
         env:
@@ -180,7 +184,7 @@ jobs:
             echo "the run prepared no review"
           fi
       - if: steps.download.outputs.found == 'true'
-        uses: LucaCappelletti94/cargo-refquiem@0876d7c6cf82504efb21b302b7d67b2084cd19b7
+        uses: LucaCappelletti94/cargo-refquiem@5ac009ab93c17d40d3e72d50fa33415f84c1ce7f
         id: refquiem
         with:
           mode: post
