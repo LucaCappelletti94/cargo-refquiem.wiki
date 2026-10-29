@@ -30,7 +30,7 @@ A mention on a line of a file the pull request changes also gets its own comment
 
 GitHub attaches a review comment only to a line of the pull request diff. The deleted line comes from the report's `declared_at`, where the pull request's base declares the name, which is the left side of the diff. When a name has no such line, as when the pull request both added and removed it, or GitHub rejects the comment, its mentions are linked in the review body instead. An unused suppression marker outside the changed files is linked there too.
 
-The review body counts the removed names and their mentions, splits the names into those with a suggested replacement, several possible replacements or none, and ends with the wrong review and sponsor links, the run link and the `<!-- refquiem -->` marker the action uses to recognize its own reviews. When the review holds a single finding and its comments carry all of it, the body is the marker alone, since the comment already names the place, the replacement and the links. A clean run and every new review dismiss the earlier `CHANGES_REQUESTED` reviews the marker identifies, whatever token posted them. A `refquiem: allow(Name)` marker that suppresses nothing is a finding too, with a comment naming the marker and no suggestion. [Find your first stale reference](Find-your-first-stale-reference) walks the resolution.
+The review body counts the removed names and their mentions, splits the names into those with a suggested replacement, several possible replacements or none, and ends with the wrong review and sponsor links, the run link and the `<!-- refquiem -->` marker the action uses to recognize its own reviews. When the review holds a single finding and its comments carry all of it, the body is the marker alone, since the comment already names the place, the replacement and the links. A clean run and every new review dismiss the earlier `CHANGES_REQUESTED` reviews the marker identifies, whatever token posted them, and close the open threads of every earlier marked review, replied ones included, so only the newest review keeps open threads. A thread resolves when the job's token holds `contents: write`, which GitHub requires for resolving, and otherwise its comments are hidden as outdated, which `pull-requests: write` allows. A review GitHub accepted only with every finding in its body closes no thread, since the earlier threads are then the only comments anchored at its findings. A `refquiem: allow(Name)` marker that suppresses nothing is a finding too, with a comment naming the marker and no suggestion. [Find your first stale reference](Find-your-first-stale-reference) walks the resolution.
 
 ## Gating a push
 
@@ -97,10 +97,10 @@ The action exposes one output, `review-status`, set by its review step.
 
 | Value | Outcome |
 | --- | --- |
-| `posted` | the review and its comments were posted. The earlier change requests were dismissed first |
+| `posted` | the review and its comments were posted. The earlier change requests were dismissed and their threads closed, unless GitHub accepted the review only with every finding in its body |
 | `dry-run` | the review was rendered into the job summary. Nothing was posted |
 | `prepared` | the report was written to `payload` for a later `post` |
-| `skipped-clean` | no finding. In `review` and `post` mode the earlier change requests were dismissed |
+| `skipped-clean` | no finding. In `review` and `post` mode the earlier change requests were dismissed and their threads closed |
 | `skipped-readonly` | the review post came back read-only. The annotations and the job summary carry the findings |
 | `skipped-stale` | `post` mode found no open pull request at the head the triggering run built, or outside `workflow_run` the pull request moved on. Nothing was posted |
 | `rejected` | `post` mode refused the payload because it names a pull request or a head the triggering run did not build, its run did not come from `pull_request`, or its report failed validation. Nothing was posted or dismissed, and the step exits nonzero |
@@ -197,4 +197,4 @@ The post job needs no Rust toolchain, because `post` mode skips the install and 
 
 `annotations: true` runs the scan with `--github`, which writes one workflow annotation per finding, one warning per removed dependency it could not resolve, and a `## refquiem` job summary. The annotation level is `::error` when the run can fail and `::warning` when it cannot, as under a review or a dry run. It needs no token and is the findings display for a fork pull request or a read-only token. `annotations: false` omits it.
 
-`dry-run: true` renders every comment the action would post, the deleted-line comments included, and the review body into the job summary, and posts nothing and dismisses nothing. A dry run also renders the comments for mentions in files outside the pull request diff, which a real run links from its deleted-line comments or its review body. The two are independent, so a dry run can carry annotations.
+`dry-run: true` renders every comment the action would post, the deleted-line comments included, and the review body into the job summary, and posts, dismisses and closes nothing. A dry run also renders the comments for mentions in files outside the pull request diff, which a real run links from its deleted-line comments or its review body. The two are independent, so a dry run can carry annotations.
